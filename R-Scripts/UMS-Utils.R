@@ -846,7 +846,8 @@ summaryGender <- function(data, lev=NULL, model=NULL, obsCol="obs",
 ##  cutoffBy    character   Column of predictions dataframe defining groups of
 ##                          observations within which to find optimal
 ##                          classification thresholds. Default ("Resample")
-##                          adjusts thresholds within each resample
+##                          adjusts thresholds within each resample. NULL uses
+##                          0.5 as the universal cutoff.
 ##  unResample  logical     If there are multiple predictions per token in the,
 ##                          training data, TRUE (default) = adjust reported 
 ##                          token counts (for chi-square or confusion matrix) to 
@@ -886,15 +887,6 @@ cls_fairness <- function(x,
     ##Check group column
     trainData <- ungroup(x$trainingData)
     stopIfNoCol(trainData, {{group}}, "group", "classifier's training data")
-    groups <- unique(pull(trainData, {{group}}))
-    numGroups <- length(groups)
-    if (numGroups != 2) {
-      groupsFormatted <- ifelse(numGroups > 6, c(groups[1:6], "..."), groups) %>% 
-        paste(collapse=" ")
-      stop("group column (", as_name(enquo(group)), ") has ", numGroups,
-           " groups (", groupsFormatted, ").",
-           "Only two-group situations are supported")
-    }
     
     ##Check binary classifier
     classes <- sort(unique(trainData$.outcome))
@@ -992,7 +984,9 @@ cls_fairness <- function(x,
   
   ##Match arg options
   output <- match.arg(output)
-  cutoffBy <- match.arg(cutoffBy)
+  if (!is.null(cutoffBy)) {
+    cutoffBy <- match.arg(cutoffBy)
+  }
   
   
   # Generate output -----------------------------------------------------------
@@ -1010,6 +1004,19 @@ cls_fairness <- function(x,
   ##If output is pred, return predictions df
   if (output=="pred") {
     return(pred)
+  }
+  
+  ##If output is not pred, check that there are just two groups
+  predGroups <- unique(pull(pred, {{group}}))
+  numGroups <- length(predGroups)
+  if (numGroups != 2) {
+    groupsFormatted <- ifelse(numGroups > 6, 
+                              c(predGroups[1:6], "..."), 
+                              predGroups) %>% 
+      paste(collapse=" ")
+    stop("group column (", as_name(enquo(group)), ") has ", numGroups,
+         " groups (", groupsFormatted, ").",
+         "Only two-group situations are supported")
   }
   
   ##If output is dataframe, get df
